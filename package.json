@@ -1,0 +1,19 @@
+{
+  "name": "novasme-iap",
+  "version": "1.0.0",
+  "description": "SME_IAP - Zero-Trust Internal Portal with Google Cloud Identity-Aware Proxy (GSP499)",
+  "type": "module",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev:server": "node --watch server/index.js",
+    "dev:client": "npm --prefix client run dev",
+    "build:client": "npm --prefix client run build",
+    "build": "npm --prefix client run build"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "google-auth-library": "^9.15.1"
+  }
+}

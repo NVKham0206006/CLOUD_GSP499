@@ -1,0 +1,9 @@
+services:
+  novasme-portal:
+    build: .
+    container_name: novasme-portal
+    env_file:
+      - .env
+    ports:
+      - "8081:8080"
+    restart: unless-stopped
