@@ -15,6 +15,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
 ENV AUTH_MODE=iap
+ENV DATA_FILE=/app/data/db.json
 
 COPY package*.json ./
 RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi

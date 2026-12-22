@@ -4,6 +4,21 @@ Cổng quản trị nội bộ doanh nghiệp theo kiến trúc **Zero-Trust** (
 
 ---
 
+## 0. Ranh giới giữa Offline Preview (`local`) & Google Cloud (`iap` — GSP499)
+
+| Thành phần | Offline Preview (`AUTH_MODE=local`) | Google Cloud Run + IAP (`AUTH_MODE=iap`) |
+| :--- | :--- | :--- |
+| **Xác thực danh tính** | Mô phỏng cổng nhập email (`LocalIapGate`, header `x-dev-email`, Fail-Closed `401` nếu thiếu) | Google Cloud IAP xác thực mật khẩu + MFA và ký JWT `ES256` (`x-goog-iap-jwt-assertion`) |
+| **Xác minh tầng ứng dụng** | Bỏ qua khóa công khai Google, đẩy thẳng sang `rbacAuth.js` | Bắt buộc xác minh chữ ký `ES256`, `IAP_AUDIENCE` và `issuer` (khóa tuyệt đối nhánh `local`) |
+| **Endpoint `/api/dev/accounts`** | Mở để nạp danh sách mẫu `{ name, email }` (ẩn role/status) | Trả **`404 NOT_FOUND`** (không lộ danh bạ) |
+| **Đăng xuất / Đổi tài khoản** | Tách 2 nút `Đổi tài khoản` (Modal) & `Đăng xuất` (về `LocalIapGate`) | 1 nút trỏ trực tiếp `/_gcp_iap/clear_login_cookie` |
+| **Định dạng Audit Log (`stdout`)** | Text dễ đọc `[AUDIT] <ISO> \| ...` | Structured JSON chuẩn Cloud Logging (`severity`, `event: "AUDIT"`) |
+| **Ràng buộc mạng** | Chỉ bind cục bộ `127.0.0.1:8081` (không public ra Internet) | Cloud Run `--no-allow-unauthenticated` sau cổng Google Cloud IAP |
+
+> **Lưu ý lưu trữ (`storageMode: "ephemeral-json-poc"`):** Phiên bản PoC/Lab dùng file JSON nguyên tử (`data/db.json`, mount volume `./data:/app/data` khi chạy Docker local và `--max-instances=1` trên Cloud Run). Khi đưa vào vận hành Production đa instance, thay thế tầng `server/data/store.js` bằng **Cloud SQL (PostgreSQL)** hoặc **Cloud Firestore**.
+
+---
+
 ## 1. Cấu hình biến môi trường (`.env`)
 
 Sao chép `.env.example` thành `.env` khi chạy Docker local (trên Cloud Run, `deploy.sh` sẽ tự động gán các biến này):

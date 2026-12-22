@@ -1,52 +1,24 @@
 import { useEffect, useState } from 'react';
-import {
-  Check,
-  Eye,
-  FileLock2,
-  FileText,
-  Lock,
-  Plus,
-  Search,
-  X,
-} from 'lucide-react';
-import { api, formatCompactVnd, formatDate, formatVnd } from '../lib/api';
-
-function Sparkline({ points }) {
-  return (
-    <svg viewBox="0 0 72 28" className="w-[72px] h-7 shrink-0" aria-hidden="true">
-      <polyline
-        points={points}
-        fill="none"
-        stroke="#1D4ED8"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="dark:stroke-blue-400"
-      />
-    </svg>
-  );
-}
+import { Check, Clock, Eye, FileLock2, FileText, Plus, Search, Users, X } from 'lucide-react';
+import { api, formatDate, formatVnd } from '../lib/api';
 
 function StatusBadge({ status }) {
   if (status === 'Đã duyệt') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-[#ECFDF5] text-[#047857] border-[#A7F3D0] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
-        <span className="w-1.5 h-1.5 rounded-full bg-current" />
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200">
         Đã duyệt
       </span>
     );
   }
   if (status === 'Từ chối') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3] dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800">
-        <span className="w-1.5 h-1.5 rounded-full bg-current" />
+      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-rose-50 text-rose-700 border-rose-200">
         Từ chối
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-[#FFFBEB] text-[#B45309] border-[#FDE68A] dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
-      <span className="w-1.5 h-1.5 rounded-full bg-current" />
+    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200">
       Chờ duyệt
     </span>
   );
@@ -57,24 +29,19 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  // Document detail modal
   const [selectedDoc, setSelectedDoc] = useState(null);
   const [docLoadingId, setDocLoadingId] = useState(null);
 
-  // Create request modal
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
-
-  // Row decision busy state
   const [decidingId, setDecidingId] = useState(null);
 
-  // Search & Filter states
-  const [docSearch, setDocSearch] = useState('');
   const [reqSearch, setReqSearch] = useState('');
   const [reqStatusFilter, setReqStatusFilter] = useState('');
+  const [docSearch, setDocSearch] = useState('');
 
   const isPrivileged = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
@@ -88,7 +55,7 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
       if (err.status === 401 || err.status === 403) {
         onAuthError(err);
       } else {
-        setError(err.message || 'Không thể tải dữ liệu bảng điều khiển.');
+        setError(err.message || 'Không thể tải dữ liệu.');
       }
     } finally {
       setLoading(false);
@@ -126,11 +93,7 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
     setDecidingId(reqId);
     try {
       await api.decideRequest(reqId, status);
-      onNotify(
-        status === 'Đã duyệt'
-          ? `Đã phê duyệt đề xuất ${reqId}.`
-          : `Đã từ chối đề xuất ${reqId}.`
-      );
+      onNotify(status === 'Đã duyệt' ? `Đã duyệt ${reqId}.` : `Đã từ chối ${reqId}.`);
       await loadDashboard();
     } catch (err) {
       onNotify(err.message || 'Không thể cập nhật đề xuất.', 'error');
@@ -146,11 +109,9 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
     const numericAmount = Number(cleanedAmount);
     const nextErrors = {};
 
-    if (trimmedTitle.length < 5) {
-      nextErrors.title = 'Tiêu đề đề xuất phải có ít nhất 5 ký tự.';
-    }
+    if (trimmedTitle.length < 5) nextErrors.title = 'Tiêu đề cần ít nhất 5 ký tự.';
     if (!/^\d+$/.test(cleanedAmount) || !Number.isInteger(numericAmount) || numericAmount <= 0) {
-      nextErrors.amount = 'Số tiền phải là số nguyên dương lớn hơn 0 (VNĐ).';
+      nextErrors.amount = 'Số tiền phải là số nguyên dương (VNĐ).';
     }
 
     setFormErrors(nextErrors);
@@ -163,7 +124,7 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
       setTitle('');
       setAmountInput('');
       setFormErrors({});
-      onNotify('Đã gửi đề xuất chi phí mới thành công.');
+      onNotify('Đã tạo đề xuất mới.');
       await loadDashboard();
     } catch (err) {
       onNotify(err.message || 'Không thể tạo đề xuất.', 'error');
@@ -174,41 +135,35 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
 
   if (loading && !data) {
     return (
-      <div className="space-y-4">
-        <div className="h-8 w-64 bg-slate-200 dark:bg-slate-800 rounded-lg animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="h-28 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl animate-pulse"
-            />
+      <div className="space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-28 bg-white border border-slate-200/80 rounded-xl animate-pulse" />
           ))}
         </div>
+        <div className="h-56 bg-white border border-slate-200/80 rounded-xl animate-pulse" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="bg-[#FFF1F2] border border-[#FECDD3] text-[#BE123C] rounded-xl p-5 text-sm">
+      <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl p-4 text-sm">
         {error}
       </div>
     );
   }
 
-  const latestFinancial = data?.financialReport?.[data.financialReport.length - 1] || null;
-  const prevFinancial =
-    data?.financialReport?.length >= 2
-      ? data.financialReport[data.financialReport.length - 2]
-      : null;
-  const revenueGrowthPercent =
-    latestFinancial && prevFinancial && prevFinancial.revenue > 0
-      ? (((latestFinancial.revenue - prevFinancial.revenue) / prevFinancial.revenue) * 100).toFixed(1)
-      : null;
-  const latestMarginPercent =
-    latestFinancial && latestFinancial.revenue > 0
-      ? ((latestFinancial.grossProfit / latestFinancial.revenue) * 100).toFixed(1)
-      : null;
+  const normalizedReqSearch = reqSearch.trim().toLowerCase();
+  const filteredRequests = (data?.requests || []).filter((req) => {
+    if (reqStatusFilter && req.status !== reqStatusFilter) return false;
+    if (!normalizedReqSearch) return true;
+    return (
+      req.title.toLowerCase().includes(normalizedReqSearch) ||
+      req.requesterName.toLowerCase().includes(normalizedReqSearch) ||
+      req.id.toLowerCase().includes(normalizedReqSearch)
+    );
+  });
 
   const normalizedDocSearch = docSearch.trim().toLowerCase();
   const filteredDocs = (data?.documents || []).filter((doc) =>
@@ -218,355 +173,150 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
         doc.category.toLowerCase().includes(normalizedDocSearch)
   );
 
-  const normalizedReqSearch = reqSearch.trim().toLowerCase();
-  const filteredRequests = (data?.requests || []).filter((req) => {
-    if (reqStatusFilter && req.status !== reqStatusFilter) return false;
-    if (!normalizedReqSearch) return true;
-    return (
-      req.title.toLowerCase().includes(normalizedReqSearch) ||
-      req.requesterName.toLowerCase().includes(normalizedReqSearch) ||
-      req.requesterEmail.toLowerCase().includes(normalizedReqSearch) ||
-      req.id.toLowerCase().includes(normalizedReqSearch)
-    );
-  });
-
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">
-            Tổng quan &amp; Công việc
-          </h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            {isPrivileged
-              ? `Không gian điều hành ${data?.company?.name || 'NovaSME Logistics'} (${data?.company?.headcount || 80} nhân sự) — hiển thị đầy đủ KPI và tài liệu mật.`
-              : 'Chế độ nhân viên (STAFF): dữ liệu tài chính mật được ẩn theo phân quyền Zero-Trust RBAC.'}
-          </p>
-        </div>
-
+      {/* Page Header với nút Primary CTA */}
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-xl font-semibold tracking-tight text-slate-900">Tổng quan</h2>
         <button
           type="button"
           onClick={() => {
             setFormErrors({});
             setCreateOpen(true);
           }}
-          className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-[#1D4ED8] hover:bg-[#1E40AF] text-white shadow-xs transition-colors"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium bg-slate-900 hover:bg-slate-800 text-white transition-colors shadow-xs"
         >
           <Plus className="w-4 h-4" />
-          Tạo đề xuất mới
+          Tạo đề xuất
         </button>
       </div>
 
-      {/* KPIs + Financial Report (ADMIN & MANAGER only) */}
-      {data?.kpis && (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
-              <div className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                Doanh thu tháng
-              </div>
-              <div className="mt-2 flex items-end justify-between gap-2">
-                <span className="text-2xl font-semibold font-mono tabular-nums tracking-tight text-slate-900 dark:text-white">
-                  {formatCompactVnd(data.kpis.monthlyRevenue)}
-                </span>
-                <Sparkline points="0,22 12,18 24,19 36,12 48,13 60,7 72,4" />
-              </div>
-              <div className="mt-2 text-xs font-medium text-[#047857] dark:text-emerald-400">
-                {revenueGrowthPercent !== null
-                  ? `${Number(revenueGrowthPercent) >= 0 ? '+' : ''}${revenueGrowthPercent.replace('.', ',')}% so với quý trước`
-                  : 'Cập nhật theo quý mới nhất'}
-              </div>
-            </div>
-
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
-              <div className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                Chi phí tháng
-              </div>
-              <div className="mt-2 flex items-end justify-between gap-2">
-                <span className="text-2xl font-semibold font-mono tabular-nums tracking-tight text-slate-900 dark:text-white">
-                  {formatCompactVnd(data.kpis.monthlyExpense)}
-                </span>
-                <Sparkline points="0,10 12,14 24,12 36,16 48,14 60,18 72,15" />
-              </div>
-              <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Vận hành &amp; kho bãi
-              </div>
-            </div>
-
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
-              <div className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                Đề xuất chờ duyệt
-              </div>
-              <div className="mt-2 flex items-end justify-between gap-2">
-                <span className="text-2xl font-semibold font-mono tabular-nums tracking-tight text-slate-900 dark:text-white">
-                  {data.kpis.pendingRequests}
-                </span>
-                <Sparkline points="0,18 14,14 28,20 42,10 56,12 72,8" />
-              </div>
-              <div className="mt-2 text-xs font-medium text-[#B45309] dark:text-amber-400">
-                Cần Ban Giám đốc / Quản lý xử lý
-              </div>
-            </div>
-
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-xs">
-              <div className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                Lợi nhuận gộp
-              </div>
-              <div className="mt-2 flex items-end justify-between gap-2">
-                <span className="text-2xl font-semibold font-mono tabular-nums tracking-tight text-slate-900 dark:text-white">
-                  {formatCompactVnd(data.kpis.grossProfit)}
-                </span>
-                <Sparkline points="0,21 12,17 24,18 36,11 48,12 60,7 72,5" />
-              </div>
-              <div className="mt-2 text-xs font-medium text-[#047857] dark:text-emerald-400">
-                {latestMarginPercent !== null
-                  ? `Biên lợi nhuận ${latestMarginPercent.replace('.', ',')}%`
-                  : 'Biên lợi nhuận ổn định'}
-              </div>
+      {/* 3 thẻ KPI tính thật từ DB */}
+      <div className={`grid grid-cols-1 ${isPrivileged ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 flex items-start justify-between gap-3">
+          <div>
+            <div className="text-xs font-medium text-slate-500">Đề xuất chờ duyệt</div>
+            <div className="mt-2 text-3xl font-semibold tracking-tight font-mono tabular-nums text-slate-900">
+              {data?.stats?.pendingRequests ?? 0}
             </div>
           </div>
-
-          {data.financialReport && (
-            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Lock className="w-4 h-4 text-[#B45309] dark:text-amber-400" />
-                  <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white">
-                    Báo cáo tài chính Q3 – Q4
-                  </h2>
-                </div>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-[#FFFBEB] text-[#B45309] border-[#FDE68A] dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
-                  Mật
-                </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                      <th className="text-left font-semibold px-5 py-3">Kỳ báo cáo</th>
-                      <th className="text-right font-semibold px-5 py-3">Doanh thu (VNĐ)</th>
-                      <th className="text-right font-semibold px-5 py-3">Chi phí (VNĐ)</th>
-                      <th className="text-right font-semibold px-5 py-3">Lợi nhuận gộp (VNĐ)</th>
-                      <th className="text-right font-semibold px-5 py-3">Biên LN</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {data.financialReport.map((row) => (
-                      <tr
-                        key={row.period}
-                        className="hover:bg-slate-100/70 dark:hover:bg-slate-800/40 transition-colors"
-                      >
-                        <td className="px-5 py-3.5 font-medium text-slate-900 dark:text-white">
-                          {row.period}
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                          {formatVnd(row.revenue)}
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                          {formatVnd(row.expense)}
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-mono tabular-nums font-semibold text-[#047857] dark:text-emerald-400">
-                          {formatVnd(row.grossProfit)}
-                        </td>
-                        <td className="px-5 py-3.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                          {row.marginPercent}%
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-        </>
-      )}
-
-      {/* Kho tài liệu nội bộ */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <FileText className="w-4 h-4 text-[#1D4ED8] dark:text-blue-400" />
-            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white">
-              Kho tài liệu nội bộ
-            </h2>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              ({filteredDocs.length}/{data?.documents?.length || 0})
-            </span>
-          </div>
-          <div className="relative w-full sm:w-64">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={docSearch}
-              onChange={(e) => setDocSearch(e.target.value)}
-              placeholder="Tìm tiêu đề, danh mục..."
-              aria-label="Tìm kiếm tài liệu"
-              className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-[#1D4ED8]"
-            />
+          <div className="w-10 h-10 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <Clock className="w-5 h-5" />
           </div>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                <th className="text-left font-semibold px-5 py-3">Tiêu đề</th>
-                <th className="text-left font-semibold px-5 py-3">Danh mục</th>
-                <th className="text-left font-semibold px-5 py-3">Mức bảo mật</th>
-                <th className="text-left font-semibold px-5 py-3">Cập nhật</th>
-                <th className="text-right font-semibold px-5 py-3">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {filteredDocs.map((doc) => (
-                <tr
-                  key={doc.id}
-                  className="hover:bg-slate-100/70 dark:hover:bg-slate-800/40 transition-colors"
-                >
-                  <td className="px-5 py-3.5 font-medium text-slate-900 dark:text-white">
-                    {doc.title}
-                  </td>
-                  <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
-                    {doc.category}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    {doc.accessLevel === 'CONFIDENTIAL' ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-[#FFFBEB] text-[#B45309] border-[#FDE68A] dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
-                        <FileLock2 className="w-3 h-3" />
-                        Mật
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-[#ECFDF5] text-[#047857] border-[#A7F3D0] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
-                        Công khai
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-400">
-                    {formatDate(doc.updatedAt)}
-                  </td>
-                  <td className="px-5 py-3.5 text-right">
-                    <button
-                      type="button"
-                      disabled={docLoadingId === doc.id}
-                      onClick={() => handleViewDocument(doc.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors disabled:opacity-50"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      {docLoadingId === doc.id ? 'Đang tải...' : 'Xem chi tiết'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
 
-      {/* Danh sách đề xuất chi phí */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white">
-              Danh sách đề xuất chi phí
-            </h2>
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              ({filteredRequests.length}/{data?.requests?.length || 0})
-            </span>
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 flex items-start justify-between gap-3">
+          <div>
+            <div className="text-xs font-medium text-slate-500">Tài liệu được phép xem</div>
+            <div className="mt-2 text-3xl font-semibold tracking-tight font-mono tabular-nums text-slate-900">
+              {data?.stats?.allowedDocuments ?? 0}
+            </div>
           </div>
+          <div className="w-10 h-10 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+            <FileText className="w-5 h-5" />
+          </div>
+        </div>
+
+        {isPrivileged && (
+          <div className="bg-white border border-slate-200/80 rounded-xl p-5 flex items-start justify-between gap-3">
+            <div>
+              <div className="text-xs font-medium text-slate-500">Nhân sự đang hoạt động</div>
+              <div className="mt-2 text-3xl font-semibold tracking-tight font-mono tabular-nums text-slate-900">
+                {data?.stats?.activeUsers ?? 0}
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <Users className="w-5 h-5" />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Bảng Đề xuất */}
+      <section className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-slate-900">Đề xuất</h3>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {['', 'Chờ duyệt', 'Đã duyệt', 'Từ chối'].map((st) => (
-                <button
-                  key={st || 'all'}
-                  type="button"
-                  onClick={() => setReqStatusFilter(st)}
-                  className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors ${
-                    reqStatusFilter === st
-                      ? 'bg-[#EFF6FF] text-[#1D4ED8] border-blue-200 dark:bg-blue-950/70 dark:text-blue-300 dark:border-blue-800'
-                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  {st || 'Tất cả'}
-                </button>
-              ))}
-            </div>
-            <div className="relative w-full sm:w-52">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            {['', 'Chờ duyệt', 'Đã duyệt', 'Từ chối'].map((st) => (
+              <button
+                key={st || 'all'}
+                type="button"
+                onClick={() => setReqStatusFilter(st)}
+                className={`px-3 py-1 rounded-lg text-xs font-medium border transition-colors ${
+                  reqStatusFilter === st
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {st || 'Tất cả'}
+              </button>
+            ))}
+            <div className="relative w-52">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={reqSearch}
                 onChange={(e) => setReqSearch(e.target.value)}
-                placeholder="Tìm đề xuất, người gửi..."
-                aria-label="Tìm kiếm đề xuất"
-                className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-[#1D4ED8]"
+                placeholder="Tìm đề xuất..."
+                aria-label="Tìm đề xuất"
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-lg text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-slate-900"
               />
             </div>
           </div>
         </div>
+
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-800">
-                <th className="text-left font-semibold px-5 py-3">Đề xuất</th>
-                <th className="text-left font-semibold px-5 py-3">Người gửi</th>
-                <th className="text-right font-semibold px-5 py-3">Số tiền (VNĐ)</th>
-                <th className="text-left font-semibold px-5 py-3">Trạng thái</th>
-                {isPrivileged && (
-                  <th className="text-right font-semibold px-5 py-3">Phê duyệt</th>
-                )}
+              <tr className="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 text-xs">
+                <th className="text-left font-semibold px-5 py-2.5">Nội dung</th>
+                <th className="text-left font-semibold px-5 py-2.5">Người gửi</th>
+                <th className="text-right font-semibold px-5 py-2.5">Số tiền</th>
+                <th className="text-left font-semibold px-5 py-2.5">Trạng thái</th>
+                {isPrivileged && <th className="text-right font-semibold px-5 py-2.5">Thao tác</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-200/80">
               {filteredRequests.map((req) => (
-                <tr
-                  key={req.id}
-                  className="hover:bg-slate-100/70 dark:hover:bg-slate-800/40 transition-colors"
-                >
-                  <td className="px-5 py-3.5">
-                    <div className="font-medium text-slate-900 dark:text-white">{req.title}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+                <tr key={req.id} className="hover:bg-slate-50/70 transition-colors">
+                  <td className="px-5 py-3">
+                    <div className="font-medium text-slate-900">{req.title}</div>
+                    <div className="text-xs font-mono text-slate-400">
                       {req.id} · {formatDate(req.createdAt)}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5">
-                    <div className="text-slate-900 dark:text-slate-100 font-medium">
-                      {req.requesterName}
-                    </div>
-                    <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                      {req.requesterEmail}
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-white">
+                  <td className="px-5 py-3 text-slate-700 whitespace-nowrap">{req.requesterName}</td>
+                  <td className="px-5 py-3 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
                     {formatVnd(req.amount)}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-5 py-3 whitespace-nowrap">
                     <StatusBadge status={req.status} />
                   </td>
                   {isPrivileged && (
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                    <td className="px-5 py-3 text-right whitespace-nowrap">
                       {req.status === 'Chờ duyệt' ? (
-                        <div className="inline-flex items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             disabled={decidingId === req.id}
                             onClick={() => handleDecision(req.id, 'Đã duyệt')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 transition-colors disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 transition-colors disabled:opacity-50"
                           >
                             <Check className="w-3.5 h-3.5" />
-                            Phê duyệt
+                            Duyệt
                           </button>
                           <button
                             type="button"
                             disabled={decidingId === req.id}
                             onClick={() => handleDecision(req.id, 'Từ chối')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-[#FECDD3] bg-[#FFF1F2] text-[#BE123C] hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 transition-colors disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors disabled:opacity-50"
                           >
                             <X className="w-3.5 h-3.5" />
                             Từ chối
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs text-slate-400">Đã xử lý</span>
+                        <span className="text-xs text-slate-400">—</span>
                       )}
                     </td>
                   )}
@@ -577,125 +327,143 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
         </div>
       </section>
 
+      {/* Bảng Tài liệu */}
+      <section className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-sm font-semibold text-slate-900">Tài liệu</h3>
+          <div className="relative w-52">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={docSearch}
+              onChange={(e) => setDocSearch(e.target.value)}
+              placeholder="Tìm tài liệu..."
+              aria-label="Tìm tài liệu"
+              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-slate-900"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 text-xs">
+                <th className="text-left font-semibold px-5 py-2.5">Tiêu đề</th>
+                <th className="text-left font-semibold px-5 py-2.5">Danh mục</th>
+                <th className="text-left font-semibold px-5 py-2.5">Phân loại</th>
+                <th className="text-left font-semibold px-5 py-2.5">Cập nhật</th>
+                <th className="text-right font-semibold px-5 py-2.5">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200/80">
+              {filteredDocs.map((doc) => (
+                <tr key={doc.id} className="hover:bg-slate-50/70 transition-colors">
+                  <td className="px-5 py-3 font-medium text-slate-900">{doc.title}</td>
+                  <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{doc.category}</td>
+                  <td className="px-5 py-3 whitespace-nowrap">
+                    {doc.accessLevel === 'CONFIDENTIAL' ? (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200">
+                        <FileLock2 className="w-3 h-3" />
+                        Mật
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200">
+                        Công khai
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-5 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">
+                    {formatDate(doc.updatedAt)}
+                  </td>
+                  <td className="px-5 py-3 text-right whitespace-nowrap">
+                    <button
+                      type="button"
+                      disabled={docLoadingId === doc.id}
+                      onClick={() => handleViewDocument(doc.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      Xem
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* Modal: Chi tiết tài liệu */}
       {selectedDoc && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40"
           onClick={() => setSelectedDoc(null)}
         >
           <div
-            className="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden"
+            className="w-full max-w-lg bg-white border border-slate-200/80 rounded-xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${
-                      selectedDoc.accessLevel === 'CONFIDENTIAL'
-                        ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
-                        : 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
-                    }`}
-                  >
-                    {selectedDoc.accessLevel === 'CONFIDENTIAL' ? 'Mật (CONFIDENTIAL)' : 'Công khai'}
-                  </span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">
-                    {selectedDoc.category}
-                  </span>
-                </div>
-                <h3 className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">
-                  {selectedDoc.title}
-                </h3>
-              </div>
+            <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between gap-3">
+              <h3 className="text-base font-semibold text-slate-900">{selectedDoc.title}</h3>
               <button
                 type="button"
                 onClick={() => setSelectedDoc(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
                 aria-label="Đóng"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="px-6 py-5 space-y-4">
-              <div className="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5">
-                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
-                  Tóm tắt
-                </div>
-                {selectedDoc.summary}
+            <div className="px-5 py-4 space-y-3 text-sm">
+              <p className="text-slate-500">{selectedDoc.summary}</p>
+              <p className="text-slate-800 leading-relaxed">{selectedDoc.content}</p>
+              <div className="pt-2 border-t border-slate-100 flex justify-between text-xs text-slate-400 font-mono">
+                <span>{selectedDoc.id} · {selectedDoc.accessLevel}</span>
+                <span>{formatDate(selectedDoc.updatedAt)}</span>
               </div>
-              <div className="text-sm leading-relaxed text-slate-800 dark:text-slate-200">
-                {selectedDoc.content}
-              </div>
-              <div className="pt-2 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 border-t border-slate-200 dark:border-slate-800">
-                <span>Mã tài liệu: <strong className="font-mono">{selectedDoc.id}</strong></span>
-                <span>Cập nhật: <strong className="font-mono">{formatDate(selectedDoc.updatedAt)}</strong></span>
-              </div>
-            </div>
-            <div className="px-6 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedDoc(null)}
-                className="px-4 py-2 rounded-lg text-sm font-medium bg-[#1D4ED8] hover:bg-[#1E40AF] text-white"
-              >
-                Đóng
-              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Modal: Tạo đề xuất mới */}
+      {/* Modal: Tạo đề xuất */}
       {createOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40"
           onClick={() => !submitting && setCreateOpen(false)}
         >
           <div
-            className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-slate-200/80 rounded-xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                Tạo đề xuất chi phí mới
-              </h3>
+            <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900">Tạo đề xuất mới</h3>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
                 aria-label="Đóng"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <form onSubmit={handleCreateSubmit} className="px-6 py-5 space-y-4">
+            <form onSubmit={handleCreateSubmit} className="px-5 py-4 space-y-4">
               <div>
-                <label
-                  htmlFor="req-title"
-                  className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
-                >
-                  Tiêu đề đề xuất
+                <label htmlFor="req-title" className="block text-xs font-medium text-slate-700 mb-1">
+                  Tiêu đề
                 </label>
                 <input
                   id="req-title"
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="VD: Mua 05 máy quét mã vạch kho Bình Dương"
-                  className="w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-[#1D4ED8]"
+                  placeholder="VD: Mua máy quét mã vạch kho Bình Dương"
+                  className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
-                {formErrors.title && (
-                  <p className="mt-1.5 text-xs font-medium text-[#BE123C] dark:text-rose-400">
-                    {formErrors.title}
-                  </p>
-                )}
+                {formErrors.title && <p className="mt-1 text-xs text-rose-700">{formErrors.title}</p>}
               </div>
-
               <div>
-                <label
-                  htmlFor="req-amount"
-                  className="block text-sm font-medium text-slate-700 dark:text-slate-200 mb-1.5"
-                >
+                <label htmlFor="req-amount" className="block text-xs font-medium text-slate-700 mb-1">
                   Số tiền (VNĐ)
                 </label>
                 <input
@@ -705,29 +473,24 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
                   placeholder="15000000"
-                  className="w-full px-3 py-2 rounded-lg text-sm font-mono bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-600/30 focus:border-[#1D4ED8]"
+                  className="w-full px-3 py-2 rounded-lg text-sm font-mono border border-slate-200 text-slate-900 focus:outline-none focus:border-slate-900"
                 />
-                {formErrors.amount && (
-                  <p className="mt-1.5 text-xs font-medium text-[#BE123C] dark:text-rose-400">
-                    {formErrors.amount}
-                  </p>
-                )}
+                {formErrors.amount && <p className="mt-1 text-xs text-rose-700">{formErrors.amount}</p>}
               </div>
-
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="px-4 py-2 rounded-lg text-sm font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 text-slate-700 hover:bg-slate-50"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-lg text-sm font-medium bg-[#1D4ED8] hover:bg-[#1E40AF] text-white disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg text-xs font-medium bg-slate-900 hover:bg-slate-800 text-white disabled:opacity-50"
                 >
-                  {submitting ? 'Đang gửi...' : 'Gửi đề xuất'}
+                  {submitting ? 'Đang lưu...' : 'Gửi đề xuất'}
                 </button>
               </div>
             </form>

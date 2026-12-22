@@ -1,5 +1,5 @@
 import { OAuth2Client } from 'google-auth-library';
-import store, { addAuditLog } from '../data/store.js';
+import { addAuditLog } from '../data/store.js';
 
 const oauthClient = new OAuth2Client();
 const IAP_ISSUERS = ['https://cloud.google.com/iap'];
@@ -91,54 +91,26 @@ export async function iapAuth(req, res, next) {
     }
   }
 
-  // Local dev simulation mode
-  const devRole = (req.get('x-dev-role') || 'ADMIN').trim().toUpperCase();
-  const devEmail = req.get('x-dev-email')?.trim();
-
-  if (devRole === 'NONE') {
-    addAuditLog({
-      email: devEmail || 'anonymous',
-      role: 'NONE',
-      action: `${req.method} ${req.originalUrl}`,
-      result: 'Blocked 401',
-      detail: 'Giả lập request không có chứng thực IAP (x-dev-role: NONE).',
-    });
-    return res.status(401).json(UNAUTHORIZED_RESPONSE);
-  }
-
-  let matchedUser = null;
-  if (devEmail) {
-    matchedUser = store.users.find((u) => u.email.toLowerCase() === devEmail.toLowerCase()) || null;
-  } else if (devRole === 'REVOKED') {
-    matchedUser = store.users.find((u) => u.status === 'REVOKED') || null;
-  } else if (['ADMIN', 'MANAGER', 'STAFF'].includes(devRole)) {
-    matchedUser = store.users.find((u) => u.role === devRole && u.status === 'ACTIVE') || null;
-  } else {
-    addAuditLog({
-      email: 'anonymous',
-      role: devRole,
-      action: `${req.method} ${req.originalUrl}`,
-      result: 'Blocked 401',
-      detail: `Giá trị x-dev-role không hợp lệ: ${devRole}.`,
-    });
-    return res.status(401).json(UNAUTHORIZED_RESPONSE);
-  }
-
-  const email = matchedUser ? matchedUser.email : devEmail;
+  // Local dev simulation mode: fail-closed when x-dev-email is missing, then delegate RBAC to rbacAuth
+  const email = (req.get('x-dev-email') || '').trim().toLowerCase();
   if (!email) {
     addAuditLog({
       email: 'anonymous',
-      role: devRole,
+      role: 'UNKNOWN',
       action: `${req.method} ${req.originalUrl}`,
       result: 'Blocked 401',
-      detail: `Không tìm thấy hồ sơ mẫu phù hợp cho x-dev-role=${devRole}.`,
+      detail: 'Chưa xác thực phiên đăng nhập (thiếu header x-dev-email).',
     });
-    return res.status(401).json(UNAUTHORIZED_RESPONSE);
+    return res.status(401).json({
+      error: 'UNAUTHORIZED',
+      code: 401,
+      message: 'Chưa xác thực phiên đăng nhập.',
+    });
   }
 
   req.auth = {
     email,
-    sub: `local-sim-${matchedUser ? matchedUser.id : 'unregistered'}`,
+    sub: `local-sim-${email}`,
     verified: true,
     alg: 'ES256 (Local Sim)',
     aud: 'LOCAL_DEV_MODE',

@@ -1,9 +1,11 @@
 services:
-  novasme-portal:
+  sme-iap:
     build: .
-    container_name: novasme-portal
+    container_name: sme-iap
     env_file:
       - .env
+    volumes:
+      - ./data:/app/data
     ports:
-      - "8081:8080"
+      - "127.0.0.1:8081:8080"
     restart: unless-stopped

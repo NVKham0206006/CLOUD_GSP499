@@ -1,24 +1,71 @@
-const DEV_ROLE_KEY = 'novasme_dev_role';
-const VALID_DEV_ROLES = ['ADMIN', 'MANAGER', 'STAFF', 'REVOKED', 'NONE'];
+const DEV_EMAIL_KEY = 'sme_iap_dev_email';
+const RECENT_ACCOUNTS_KEY = 'sme_iap_recent_accounts';
 
-export function getDevRole() {
+export function getDevEmail() {
   try {
-    const saved = localStorage.getItem(DEV_ROLE_KEY);
-    if (saved && VALID_DEV_ROLES.includes(saved)) return saved;
+    return localStorage.getItem(DEV_EMAIL_KEY)?.trim().toLowerCase() || '';
   } catch {
-    // ignore storage errors
+    return '';
   }
-  return 'ADMIN';
 }
 
-export function setDevRole(role) {
-  const normalized = VALID_DEV_ROLES.includes(role) ? role : 'ADMIN';
+export function setDevEmail(email) {
+  const normalized = (email || '').trim().toLowerCase();
   try {
-    localStorage.setItem(DEV_ROLE_KEY, normalized);
+    if (normalized) localStorage.setItem(DEV_EMAIL_KEY, normalized);
+    else localStorage.removeItem(DEV_EMAIL_KEY);
   } catch {
     // ignore storage errors
   }
   return normalized;
+}
+
+export function clearDevEmail() {
+  try {
+    localStorage.removeItem(DEV_EMAIL_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getRecentAccounts() {
+  try {
+    const raw = localStorage.getItem(RECENT_ACCOUNTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item) => item && typeof item.email === 'string' && typeof item.name === 'string')
+      .map(({ name, email }) => ({ name, email: email.trim().toLowerCase() }));
+  } catch {
+    return [];
+  }
+}
+
+export function rememberAccount({ name, email }) {
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  const cleanName = (name || '').trim();
+  if (!normalizedEmail || !cleanName) return getRecentAccounts();
+
+  const existing = getRecentAccounts().filter((a) => a.email !== normalizedEmail);
+  const next = [{ name: cleanName, email: normalizedEmail }, ...existing].slice(0, 6);
+  try {
+    localStorage.setItem(RECENT_ACCOUNTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export function removeRecentAccount(email) {
+  const normalizedEmail = (email || '').trim().toLowerCase();
+  const next = getRecentAccounts().filter((a) => a.email !== normalizedEmail);
+  try {
+    localStorage.setItem(RECENT_ACCOUNTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
 }
 
 let currentAuthMode = null;
@@ -29,8 +76,17 @@ export function setAuthMode(mode) {
   }
 }
 
-export function setAuthModeHint(mode) {
-  setAuthMode(mode);
+export async function fetchDevAccounts() {
+  const res = await fetch('/api/dev/accounts');
+  if (!res.ok) {
+    throw {
+      status: res.status,
+      error: 'REQUEST_FAILED',
+      message: 'Không thể tải danh sách tài khoản cục bộ.',
+    };
+  }
+  const data = await res.json();
+  return Array.isArray(data?.accounts) ? data.accounts : [];
 }
 
 export async function apiFetch(path, options = {}) {
@@ -38,8 +94,11 @@ export async function apiFetch(path, options = {}) {
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
   }
-  if (currentAuthMode === 'local' && !headers.has('x-dev-role')) {
-    headers.set('x-dev-role', getDevRole());
+  if (currentAuthMode === 'local' && !headers.has('x-dev-email')) {
+    const email = getDevEmail();
+    if (email) {
+      headers.set('x-dev-email', email);
+    }
   }
 
   let res;
@@ -102,17 +161,6 @@ export const api = {
 export function formatVnd(amount) {
   if (typeof amount !== 'number' || Number.isNaN(amount)) return '0 ₫';
   return `${amount.toLocaleString('vi-VN')} ₫`;
-}
-
-export function formatCompactVnd(amount) {
-  if (typeof amount !== 'number' || Number.isNaN(amount)) return '0 ₫';
-  if (Math.abs(amount) >= 1_000_000_000) {
-    return `${(amount / 1_000_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 2 })} tỷ`;
-  }
-  if (Math.abs(amount) >= 1_000_000) {
-    return `${(amount / 1_000_000).toLocaleString('vi-VN', { maximumFractionDigits: 0 })} tr`;
-  }
-  return formatVnd(amount);
 }
 
 export function formatDate(iso) {

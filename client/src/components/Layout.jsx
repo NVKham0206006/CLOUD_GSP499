@@ -1,58 +1,40 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
+  AlertCircle,
+  ArrowLeftRight,
+  CheckCircle2,
+  ChevronDown,
   FileText,
   LayoutDashboard,
   LogOut,
   Menu,
-  Moon,
   ShieldCheck,
-  Sun,
   Users,
   X,
-  CheckCircle2,
-  AlertCircle,
 } from 'lucide-react';
 import { getInitials } from '../lib/api';
 
 export const NAV_ITEMS = [
-  {
-    id: 'dashboard',
-    label: 'Tổng quan & Công việc',
-    icon: LayoutDashboard,
-    roles: ['ADMIN', 'MANAGER', 'STAFF'],
-  },
-  {
-    id: 'admin',
-    label: 'Quản trị nhân sự',
-    icon: Users,
-    roles: ['ADMIN'],
-  },
-  {
-    id: 'security',
-    label: 'Trung tâm Bảo mật',
-    icon: ShieldCheck,
-    roles: ['ADMIN', 'MANAGER', 'STAFF'],
-  },
-  {
-    id: 'audit',
-    label: 'Nhật ký kiểm toán',
-    icon: FileText,
-    roles: ['ADMIN', 'MANAGER'],
-  },
+  { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard, roles: ['ADMIN', 'MANAGER', 'STAFF'] },
+  { id: 'admin', label: 'Nhân sự', icon: Users, roles: ['ADMIN'] },
+  { id: 'security', label: 'Xác thực IAP', icon: ShieldCheck, roles: ['ADMIN', 'MANAGER', 'STAFF'] },
+  { id: 'audit', label: 'Nhật ký', icon: FileText, roles: ['ADMIN', 'MANAGER'] },
 ];
+
+export const ROLE_BADGE_STYLES = {
+  ADMIN: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  MANAGER: 'bg-sky-50 text-sky-700 border-sky-200',
+  STAFF: 'bg-slate-100 text-slate-700 border-slate-200',
+};
 
 function BrandLogo() {
   return (
-    <svg
-      viewBox="0 0 32 32"
-      className="w-8 h-8 shrink-0"
-      aria-hidden="true"
-    >
-      <rect width="32" height="32" rx="8" fill="#1D4ED8" />
+    <svg viewBox="0 0 32 32" className="w-7 h-7 shrink-0" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#0F172A" />
       <path
         d="M16 6.5L23.5 9.6V15.4C23.5 20.1 20.3 24.1 16 25.5C11.7 24.1 8.5 20.1 8.5 15.4V9.6L16 6.5Z"
-        fill="#EFF6FF"
-        fillOpacity="0.18"
+        fill="#FFFFFF"
+        fillOpacity="0.14"
         stroke="#FFFFFF"
         strokeWidth="1.8"
         strokeLinejoin="round"
@@ -69,12 +51,6 @@ function BrandLogo() {
   );
 }
 
-const ROLE_BADGE_STYLES = {
-  ADMIN: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
-  MANAGER: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
-  STAFF: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-};
-
 export default function Layout({
   activePage,
   onNavigate,
@@ -82,13 +58,16 @@ export default function Layout({
   auth,
   authMode,
   authError,
-  theme,
-  onToggleTheme,
-  onNotify,
+  onOpenAccountSwitcher,
+  onLogout,
   toasts,
   children,
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [pinnedOpen, setPinnedOpen] = useState(false);
+  const closeTimerRef = useRef(null);
+  const popoverRef = useRef(null);
 
   const visibleNav = user
     ? NAV_ITEMS.filter((item) => item.roles.includes(user.role))
@@ -96,37 +75,96 @@ export default function Layout({
 
   const currentNav = NAV_ITEMS.find((item) => item.id === activePage) || NAV_ITEMS[0];
 
+  const clearCloseTimer = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+
+  const handleMouseEnter = () => {
+    clearCloseTimer();
+    setPopoverOpen(true);
+  };
+
+  const handleMouseLeave = () => {
+    if (pinnedOpen) return;
+    clearCloseTimer();
+    closeTimerRef.current = setTimeout(() => {
+      setPopoverOpen(false);
+    }, 150);
+  };
+
+  const handleTogglePin = () => {
+    clearCloseTimer();
+    setPinnedOpen((prev) => {
+      const next = !prev;
+      setPopoverOpen(next);
+      return next;
+    });
+  };
+
+  const closePopover = () => {
+    clearCloseTimer();
+    setPinnedOpen(false);
+    setPopoverOpen(false);
+  };
+
+  useEffect(() => {
+    if (!popoverOpen) return undefined;
+    const handleClickOutside = (e) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target)) {
+        closePopover();
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') closePopover();
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [popoverOpen]);
+
+  useEffect(() => () => clearCloseTimer(), []);
+
   const handleSelectPage = (id) => {
     onNavigate(id);
     setMobileOpen(false);
   };
 
+  const handleIapSignOut = () => {
+    closePopover();
+    window.location.href = '/_gcp_iap/clear_login_cookie';
+  };
+
+  const handleOpenSwitcher = () => {
+    closePopover();
+    onOpenAccountSwitcher?.();
+  };
+
+  const handleLocalLogout = () => {
+    closePopover();
+    onLogout?.();
+  };
+
   const renderSidebarContent = () => (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between px-2 pt-1 pb-5">
+      <div className="flex items-center justify-between px-2 pb-5">
         <div className="flex items-center gap-2.5">
           <BrandLogo />
-          <div className="leading-tight">
-            <div className="font-semibold text-[15px] text-slate-900 dark:text-white tracking-tight">
-              SME_IAP
-            </div>
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Zero-Trust Enterprise Workspace
-            </div>
-          </div>
+          <span className="font-semibold text-[15px] text-slate-900 tracking-tight">SME_IAP</span>
         </div>
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="lg:hidden p-1.5 rounded-md text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
           aria-label="Đóng menu"
         >
           <X className="w-4 h-4" />
         </button>
-      </div>
-
-      <div className="px-2.5 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-        Điều hướng
       </div>
 
       <nav className="space-y-1 flex-1" aria-label="Điều hướng chính">
@@ -139,10 +177,10 @@ export default function Layout({
               type="button"
               onClick={() => handleSelectPage(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm font-medium transition-colors text-left ${
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors text-left ${
                 isActive
-                  ? 'bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/80 dark:hover:text-white'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
@@ -152,158 +190,192 @@ export default function Layout({
         })}
       </nav>
 
-      <div className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800">
-        <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80">
-          <div className="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 flex items-center justify-center font-semibold text-xs shrink-0">
-            {user ? getInitials(user.name) : '?'}
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-              {user ? user.name : 'Chưa xác thực'}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
-              {user ? user.department : authError ? `HTTP ${authError.status}` : 'Đang tải...'}
-            </div>
-          </div>
+      {/* Trạng thái tối giản ở đáy Sidebar */}
+      <div className="mt-4 pt-3 border-t border-slate-200/80 px-2">
+        <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
+          <span
+            className={`w-2 h-2 rounded-full ${
+              authMode === 'iap' ? 'bg-emerald-500' : 'bg-slate-400'
+            }`}
+          />
+          <span>{authMode === 'iap' ? 'IAP • ES256 Active' : 'Offline Preview'}</span>
         </div>
       </div>
     </div>
   );
 
-  const iapBadge =
-    authError?.status === 401
-      ? {
-          label: 'IAP • Chữ ký không hợp lệ',
-          cls: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3] dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
-        }
-      : authError?.status === 403 && !user
-        ? {
-            label: 'Tài khoản đã bị khóa',
-            cls: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3] dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
-          }
-        : authMode === 'iap'
-          ? {
-              label: 'IAP • ES256 Verified',
-              cls: 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-            }
-          : {
-              label: 'Local Sim • ES256',
-              cls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A] dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-            };
+  const displayName = user?.name || 'Chưa xác thực';
+  const displayRole = user?.role || (authError?.status ? `HTTP ${authError.status}` : 'GUEST');
+  const displayEmail = user?.email || auth?.email || 'anonymous';
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Desktop fixed 240px Sidebar */}
-      <aside className="hidden lg:flex flex-col w-60 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 px-3 py-4 sticky top-0 h-screen">
+    <div className="min-h-screen flex bg-[#F8FAFC] text-slate-900">
+      <aside className="hidden lg:flex flex-col w-56 shrink-0 bg-white border-r border-slate-200/80 px-3 py-4 sticky top-0 h-screen">
         {renderSidebarContent()}
       </aside>
 
-      {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside className="relative z-50 w-60 max-w-[80vw] bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 px-3 py-4 h-full shadow-xl">
+          <div className="fixed inset-0 bg-slate-900/40" onClick={() => setMobileOpen(false)} />
+          <aside className="relative z-50 w-56 max-w-[80vw] bg-white border-r border-slate-200/80 px-3 py-4 h-full shadow-xl">
             {renderSidebarContent()}
           </aside>
         </div>
       )}
 
-      {/* Right Column: Topbar + Main */}
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-8 flex items-center justify-between gap-4">
+        <header className="h-14 sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-slate-200/80 px-4 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              aria-label="Mở menu điều hướng"
+              className="lg:hidden p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
+              aria-label="Mở menu"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="text-sm text-slate-500 dark:text-slate-400 truncate">
-              <span>SME_IAP</span>
-              <span className="mx-2 text-slate-300 dark:text-slate-600">/</span>
-              <span className="font-semibold text-slate-900 dark:text-white">
-                {authError ? `Lỗi truy cập (${authError.status})` : currentNav.label}
-              </span>
-            </div>
+            <h1 className="text-base font-semibold text-slate-900 truncate">
+              {authError ? `Lỗi truy cập (${authError.status})` : currentNav.label}
+            </h1>
           </div>
 
-          <div className="flex items-center gap-2.5 flex-wrap justify-end">
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${iapBadge.cls}`}
+          {/* Điểm neo tài khoản duy nhất: Avatar + Popover */}
+          <div
+            ref={popoverRef}
+            className="relative"
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+          >
+            <button
+              type="button"
+              onClick={handleTogglePin}
+              aria-haspopup="menu"
+              aria-expanded={popoverOpen}
+              className="flex items-center gap-2.5 pl-1.5 pr-2 py-1 rounded-lg hover:bg-slate-100 transition-colors text-left"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-current" />
-              {iapBadge.label}
-            </span>
-
-            {user && (
-              <span
-                className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                  ROLE_BADGE_STYLES[user.role] || ROLE_BADGE_STYLES.STAFF
+              <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-semibold shrink-0">
+                {user ? getInitials(user.name) : '?'}
+              </div>
+              <div className="hidden sm:block leading-tight">
+                <div className="text-sm font-semibold text-slate-900">{displayName}</div>
+                <div className="text-[11px] font-medium text-slate-500 uppercase tracking-wide">
+                  {displayRole}
+                </div>
+              </div>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                  popoverOpen ? 'rotate-180' : ''
                 }`}
-              >
-                {user.role}
-              </span>
+              />
+            </button>
+
+            {popoverOpen && (
+              <div className="absolute right-0 top-full pt-2 z-50">
+                <div
+                  role="menu"
+                  className="w-72 bg-white rounded-xl shadow-lg border border-slate-200 overflow-hidden"
+                >
+                  <div className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-slate-900 truncate">
+                          {displayName}
+                        </div>
+                        <div className="font-mono text-xs text-slate-500 truncate mt-0.5">
+                          {displayEmail}
+                        </div>
+                      </div>
+                      {user && (
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0 ${
+                            ROLE_BADGE_STYLES[user.role] || ROLE_BADGE_STYLES.STAFF
+                          }`}
+                        >
+                          {user.role}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                      <span className="truncate">{user?.department || 'Chưa phân phòng ban'}</span>
+                      <span
+                        className={`inline-flex items-center gap-1.5 font-medium shrink-0 ${
+                          authMode === 'iap' ? 'text-emerald-700' : 'text-slate-500'
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            authMode === 'iap' ? 'bg-emerald-500' : 'bg-slate-400'
+                          }`}
+                        />
+                        {authMode === 'iap' ? 'ES256 Verified' : 'Offline Preview'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-slate-200/80 p-1.5 space-y-0.5">
+                    {authMode === 'iap' ? (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={handleIapSignOut}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+                      >
+                        <LogOut className="w-3.5 h-3.5 shrink-0" />
+                        <span>Đổi tài khoản / Đăng xuất</span>
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={handleOpenSwitcher}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:text-slate-900 transition-colors"
+                        >
+                          <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
+                          <span>Đổi tài khoản</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={handleLocalLogout}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+                        >
+                          <LogOut className="w-3.5 h-3.5 shrink-0" />
+                          <span>Đăng xuất</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
             )}
-
-            <span className="hidden sm:inline-block font-mono text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700">
-              {user?.email || auth?.email || 'chưa xác thực'}
-            </span>
-
-            <button
-              type="button"
-              onClick={() => {
-                if (authMode === 'iap') {
-                  window.location.href = '/_gcp_iap/clear_login_cookie';
-                } else {
-                  onNotify?.('Đang ở chế độ Local: hãy đổi tài khoản hoặc vai trò ở thanh Dev Mode phía dưới.');
-                }
-              }}
-              title="Đăng xuất / Đổi tài khoản Google"
-              className="inline-flex items-center gap-1.5 px-2.5 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Đăng xuất / Đổi tài khoản</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-label="Đổi giao diện sáng tối"
-              className="w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center transition-colors"
-            >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24">
+        <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16">
           {children}
         </main>
       </div>
 
-      {/* Toast Notifications (Top Right) */}
+      {/* Toast Notifications */}
       <div
-        className="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"
+        className="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
         aria-live="polite"
       >
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium transition-all ${
+            className={`pointer-events-auto flex items-start gap-2 px-3.5 py-2.5 rounded-xl border shadow-md text-sm font-medium ${
               t.type === 'error'
-                ? 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3] dark:bg-rose-950 dark:text-rose-200 dark:border-rose-800'
-                : 'bg-white text-slate-900 border-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:border-slate-700'
+                ? 'bg-rose-50 text-rose-700 border-rose-200'
+                : 'bg-white text-slate-900 border-slate-200'
             }`}
           >
             {t.type === 'error' ? (
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#BE123C] dark:text-rose-400" />
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-[#047857] dark:text-emerald-400" />
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
             )}
             <span>{t.message}</span>
           </div>

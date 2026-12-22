@@ -3,9 +3,10 @@ import cors from 'cors';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bootstrapAdmin } from './data/store.js';
+import { bootstrapAdmin, DATA_FILE } from './data/store.js';
 import { getAuthMode, getCloudMeta, iapAuth, noCacheMiddleware } from './middleware/iapAuth.js';
 import { rbacAuth } from './middleware/rbacAuth.js';
+import { listDevAccounts } from './controllers/authController.js';
 import apiRouter from './routes/api.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -25,16 +26,33 @@ app.use(noCacheMiddleware);
 
 // Public health check (no IAP/RBAC)
 app.get('/health', (_req, res) => {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.json({
     status: 'ok',
     service: 'SME_IAP',
     authMode: getAuthMode(),
+    storageMode: 'ephemeral-json-poc',
     cloudMeta: getCloudMeta(),
   });
 });
 
+// Local-only account list for Offline Preview Account Switcher (returns 404 in IAP mode)
+app.get('/api/dev/accounts', (_req, res, next) => {
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  next();
+}, listDevAccounts);
+
 // Protected Zero-Trust API routes (GSP499 IAP JWT + Internal RBAC)
-app.use('/api', iapAuth, rbacAuth, apiRouter);
+app.use(
+  '/api',
+  (_req, res, next) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    next();
+  },
+  iapAuth,
+  rbacAuth,
+  apiRouter
+);
 
 // Single-service Cloud Run static serving when client/dist is built
 const clientDistPath = path.resolve(__dirname, '..', 'client', 'dist');
@@ -84,7 +102,15 @@ app.listen(PORT, HOST, () => {
   console.log(` REGION                : ${region}`);
   console.log(` IAP_AUDIENCE          : ${iapAudience || '(chưa cấu hình)'}`);
   console.log(` BOOTSTRAP_ADMIN_EMAIL : ${bootstrapEmail || '(không đặt)'}`);
+  console.log(` DATA_FILE             : ${DATA_FILE}`);
+  console.log(' STORAGE_MODE          : ephemeral-json-poc');
   console.log('============================================================');
+
+  if (authMode === 'local') {
+    console.log(
+      '[NOTICE] Offline Preview mode active (127.0.0.1 only — do not expose publicly).'
+    );
+  }
 
   if (authMode === 'iap' && !iapAudience) {
     console.warn(

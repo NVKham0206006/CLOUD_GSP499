@@ -4,8 +4,7 @@
 - **Headers chung (Mọi response):** `Cache-Control: no-cache, no-store, must-revalidate`, `Pragma: no-cache`, `Expires: 0`
 - **404 API chuẩn:** Mọi đường dẫn `/api/*` không tồn tại đều trả JSON `404` `{ "error": "NOT_FOUND", "code": 404, "message": "Không tìm thấy endpoint API yêu cầu." }`.
 - **Auth Headers (`AUTH_MODE=local`):**
-  - `x-dev-role`: `ADMIN` (mặc định) | `MANAGER` | `STAFF` | `REVOKED` | `NONE`
-  - `x-dev-email` (tuỳ chọn): email cụ thể để kiểm thử user tương ứng hoặc email chưa đăng ký
+  - `x-dev-email`: email định danh người dùng (mặc định `an.nguyen@novasme.vn`); quyền `role` và trạng thái `status` được đối chiếu trực tiếp từ `data/db.json` qua `rbacAuth`.
 - **Auth Headers (`AUTH_MODE=iap`):**
   - `x-goog-iap-jwt-assertion`: JWT ES256 do Google Cloud IAP ký (bắt buộc)
   - `x-goog-authenticated-user-email`, `x-goog-authenticated-user-id`: header thô Cấp 2 (chỉ để hiển thị kiểm định, không dùng để tin cậy xác thực)
@@ -26,7 +25,7 @@
 
 ## Danh sách Endpoints
 
-### 1. Public Health Check
+### 1. Public Health Check & Local Dev Accounts
 - **`GET /health`** *(không qua `iapAuth` / `rbacAuth`)*
   ```json
   {
@@ -34,6 +33,14 @@
     "service": "SME_IAP",
     "authMode": "local",
     "cloudMeta": { "serviceName": "user-auth-lab", "region": "us-central1" }
+  }
+  ```
+- **`GET /api/dev/accounts`** *(Chỉ hoạt động khi `AUTH_MODE=local`, đăng ký trước `iapAuth`/`rbacAuth`; trả `404 NOT_FOUND` khi `AUTH_MODE=iap`)*
+  ```json
+  {
+    "accounts": [
+      { "name": "Nguyễn An", "email": "an.nguyen@novasme.vn" }
+    ]
   }
   ```
 

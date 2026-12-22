@@ -1,25 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import Layout, { NAV_ITEMS } from './components/Layout';
 import AccessErrorView from './components/AccessErrorView';
-import DevModeBar from './components/DevModeBar';
+import AccountSwitcherModal from './components/AccountSwitcherModal';
+import LocalIapGate from './components/LocalIapGate';
 import DashboardPage from './pages/DashboardPage';
 import AdminPage from './pages/AdminPage';
 import SecurityLabPage from './pages/SecurityLabPage';
 import AuditLogsPage from './pages/AuditLogsPage';
-import { api, getDevRole, setAuthMode, setDevRole } from './lib/api';
-
-const THEME_KEY = 'novasme_theme';
+import {
+  api,
+  clearDevEmail,
+  getDevEmail,
+  rememberAccount,
+  setAuthMode,
+  setDevEmail,
+} from './lib/api';
 
 export default function App() {
-  const [theme, setTheme] = useState(() => {
-    try {
-      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light';
-    } catch {
-      return 'light';
-    }
-  });
-
-  const [devRole, setDevRoleState] = useState(() => getDevRole());
+  const [devEmail, setDevEmailState] = useState(() => getDevEmail());
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [activePage, setActivePage] = useState('dashboard');
   const [session, setSession] = useState(null);
   const [authMode, setAuthModeState] = useState(null);
@@ -28,21 +27,7 @@ export default function App() {
   const [loadingSession, setLoadingSession] = useState(true);
   const [toasts, setToasts] = useState([]);
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // ignore storage errors
-    }
-  }, [theme]);
-
-  // Bắt buộc await GET /health hoàn tất trước khi gọi /api/me để không nháy Local Sim và không gửi header x-dev-* trên Cloud Run
+  // Bắt buộc await GET /health hoàn tất trước khi gọi /api/me
   useEffect(() => {
     let cancelled = false;
     const initAuthMode = async () => {
@@ -53,9 +38,7 @@ export default function App() {
         const resolvedMode = data?.authMode === 'iap' ? 'iap' : 'local';
         setAuthMode(resolvedMode);
         setAuthModeState(resolvedMode);
-        if (data?.cloudMeta) {
-          setCloudMeta(data.cloudMeta);
-        }
+        if (data?.cloudMeta) setCloudMeta(data.cloudMeta);
       } catch {
         if (cancelled) return;
         setAuthMode('iap');
@@ -86,11 +69,11 @@ export default function App() {
         setAuthMode(me.authMode);
         setAuthModeState(me.authMode);
       }
-      if (me.cloudMeta) {
-        setCloudMeta(me.cloudMeta);
+      if (me.cloudMeta) setCloudMeta(me.cloudMeta);
+      if (me.authMode === 'local' && me.user?.email && me.user?.name) {
+        rememberAccount({ name: me.user.name, email: me.user.email });
       }
 
-      // Auto-redirect to dashboard if activePage is not allowed for the new role (e.g. ADMIN/audit -> STAFF)
       setActivePage((current) => {
         const nav = NAV_ITEMS.find((item) => item.id === current);
         if (nav && nav.roles.includes(me.user.role)) return current;
@@ -106,16 +89,27 @@ export default function App() {
 
   useEffect(() => {
     if (!authMode) return;
+    if (authMode === 'local' && !devEmail) {
+      setSession(null);
+      setAuthError(null);
+      setLoadingSession(false);
+      return;
+    }
     loadSession();
-  }, [authMode, devRole, loadSession]);
+  }, [authMode, devEmail, loadSession]);
 
-  const handleChangeDevRole = (nextRole) => {
-    const saved = setDevRole(nextRole);
-    setDevRoleState(saved);
+  const handleSelectDevEmail = (nextEmail) => {
+    const saved = setDevEmail(nextEmail);
+    setDevEmailState(saved);
   };
 
-  const handleToggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const handleLocalLogout = () => {
+    clearDevEmail();
+    setSwitcherOpen(false);
+    setSession(null);
+    setAuthError(null);
+    setActivePage('dashboard');
+    setDevEmailState('');
   };
 
   const handleNavigate = (pageId) => {
@@ -125,19 +119,21 @@ export default function App() {
 
   if (!authMode) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300">
-        <div className="w-8 h-8 rounded-full border-2 border-slate-200 dark:border-slate-700 border-t-[#1D4ED8] animate-spin" />
-        <p className="text-sm font-medium">Đang khởi tạo kết nối Zero-Trust...</p>
+      <div className="min-h-screen flex items-center justify-center bg-[#F8FAFC]">
+        <div className="w-6 h-6 rounded-full border-2 border-slate-200 border-t-slate-900 animate-spin" />
       </div>
     );
+  }
+
+  if (authMode === 'local' && !devEmail) {
+    return <LocalIapGate authMode={authMode} onSelectEmail={handleSelectDevEmail} />;
   }
 
   const renderContent = () => {
     if (loadingSession) {
       return (
-        <div className="py-16 flex flex-col items-center justify-center gap-3 text-sm text-slate-500 dark:text-slate-400">
-          <div className="w-7 h-7 rounded-full border-2 border-slate-200 dark:border-slate-700 border-t-[#1D4ED8] animate-spin" />
-          <span>Đang xác thực phiên Zero-Trust IAP...</span>
+        <div className="py-16 flex justify-center">
+          <div className="w-6 h-6 rounded-full border-2 border-slate-200 border-t-slate-900 animate-spin" />
         </div>
       );
     }
@@ -146,8 +142,11 @@ export default function App() {
       return (
         <AccessErrorView
           error={authError}
+          authMode={authMode}
           canGoHome={Boolean(session?.user && session.user.status === 'ACTIVE')}
           onGoHome={() => handleNavigate('dashboard')}
+          onOpenAccountSwitcher={() => setSwitcherOpen(true)}
+          onLogout={handleLocalLogout}
         />
       );
     }
@@ -167,7 +166,6 @@ export default function App() {
         <SecurityLabPage
           user={session?.user}
           onNotify={notify}
-          onNavigate={handleNavigate}
           onAuthError={setAuthError}
         />
       );
@@ -193,19 +191,21 @@ export default function App() {
         auth={session?.auth}
         authMode={authMode}
         authError={authError}
-        theme={theme}
-        onToggleTheme={handleToggleTheme}
-        onNotify={notify}
+        onOpenAccountSwitcher={() => setSwitcherOpen(true)}
+        onLogout={handleLocalLogout}
         toasts={toasts}
       >
         {renderContent()}
       </Layout>
 
-      <DevModeBar
-        authMode={authMode}
-        devRole={devRole}
-        onChangeRole={handleChangeDevRole}
-      />
+      {authMode === 'local' && (
+        <AccountSwitcherModal
+          open={switcherOpen}
+          currentEmail={devEmail}
+          onSelectEmail={handleSelectDevEmail}
+          onClose={() => setSwitcherOpen(false)}
+        />
+      )}
     </>
   );
 }
