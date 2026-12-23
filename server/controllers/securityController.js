@@ -6,7 +6,13 @@ export function inspectSecurity(req, res) {
     authMode: getAuthMode(),
     cloudMeta: getCloudMeta(),
     unverifiedHeaders: req.unverifiedHeaders,
-    verifiedJwt: req.auth,
+    verifiedJwt: {
+      ...req.auth,
+      googleSub: req.user?.googleSub ?? null,
+      identityBinding: req.identityBinding || 'LOCAL_SIM',
+    },
+    googleSub: req.user?.googleSub ?? null,
+    identityBinding: req.identityBinding || 'LOCAL_SIM',
     iapAudienceConfigured: Boolean(process.env.IAP_AUDIENCE),
   });
 }
@@ -69,6 +75,19 @@ export async function testSpoof(_req, res) {
     },
     reason: combinedReason,
     testedCases,
+    comparison: {
+      layer2HeaderOnly: {
+        status: 'BYPASSED',
+        identity: 'fake-ceo@evil.com',
+        note: 'Header thô bị giả mạo nếu tắt IAP',
+      },
+      layer3JwtVerified: {
+        status: 'BLOCKED_401',
+        blockedScenarios: testedCases.length,
+        totalScenarios: cases.length,
+        note: 'Chặn cứng thiếu JWT và chữ ký sai ES256',
+      },
+    },
     message:
       'Đã chặn thành công tấn công giả mạo Header và chữ ký JWT! Hệ thống bảo mật Zero-Trust IAP không tin cậy header thô X-Goog-Authenticated-User-Email mà bắt buộc xác minh chữ ký mật mã JWT ES256 từ Google Cloud IAP.',
   });

@@ -137,10 +137,10 @@ export const api = {
   getDocument: (id) => apiFetch(`/api/documents/${encodeURIComponent(id)}`),
   createRequest: (payload) =>
     apiFetch('/api/requests', { method: 'POST', body: JSON.stringify(payload) }),
-  decideRequest: (id, status) =>
+  decideRequest: (id, decision, reason = '') =>
     apiFetch(`/api/requests/${encodeURIComponent(id)}/decision`, {
       method: 'PATCH',
-      body: JSON.stringify({ status }),
+      body: JSON.stringify(reason ? { decision, reason } : { decision }),
     }),
   getUsers: () => apiFetch('/api/admin/users'),
   createUser: (payload) =>

@@ -17,7 +17,9 @@
 | :--- | :--- | :--- |
 | `400` | `BAD_REQUEST` | `{ "error": "BAD_REQUEST", "code": 400, "message": "..." }` |
 | `401` | `UNAUTHORIZED` | `{ "error": "UNAUTHORIZED", "code": 401, "message": "Thiếu hoặc sai chữ ký mật mã JWT ES256 từ Google IAP." }` |
+| `401` | `SPOOFING_DETECTED` | `{ "error": "SPOOFING_DETECTED", "code": 401, "message": "Phát hiện giả mạo header danh tính: ..." }` |
 | `403` | `FORBIDDEN` | `{ "error": "FORBIDDEN", "code": 403, "message": "Email đã qua cổng Google nhưng chưa được Admin cấp quyền nội bộ hoặc đã bị khóa (Offboarded)." }` |
+| `403` | `IDENTITY_MISMATCH` | `{ "error": "IDENTITY_MISMATCH", "code": 403, "message": "Định danh Google (sub) không khớp với hồ sơ đã gắn kết." }` |
 | `404` | `NOT_FOUND` | `{ "error": "NOT_FOUND", "code": 404, "message": "..." }` |
 | `409` | `CONFLICT` | `{ "error": "CONFLICT", "code": 409, "message": "..." }` |
 
@@ -80,8 +82,8 @@
   - Body: `{ "title": "string (>= 5 ký tự)", "amount": 1500000 }` *(số nguyên dương > 0)*
   - `201 Created`: `{ "request": { "id": "req-106", "title": "...", "amount": 1500000, "requesterEmail": "...", "requesterName": "...", "status": "Chờ duyệt", "createdAt": "..." } }`
 - **`PATCH /api/requests/:id/decision`** *(Chỉ `ADMIN` | `MANAGER`)*
-  - Body: `{ "status": "Đã duyệt" | "Từ chối" }`
-  - `200 OK`: `{ "request": { "...": "..." } }`
+  - Body: `{ "decision": "APPROVED" | "REJECTED", "reason": "string tùy chọn (<= 200 ký tự, chỉ dùng khi REJECTED)" }` *(tương thích ngược với `{ "status": "Đã duyệt" | "Từ chối" }`)*
+  - `200 OK`: `{ "request": { "...": "...", "status": "Từ chối", "rejectionReason": "Vượt hạn mức quý" } }`
 
 ### 6. Quản trị nhân sự (RBAC)
 - **`GET /api/admin/users`** *(Chỉ `ADMIN`)*
@@ -96,17 +98,32 @@
   - `200 OK`: `{ "user": { "...": "...", "role": "MANAGER" } }`
 
 ### 7. Trung tâm Bảo mật Zero-Trust & Nhật ký Audit
-- **`GET /api/security/inspect`** *(Mọi user `ACTIVE`)*
+- **`GET /api/security/inspect`** *(Chỉ `ADMIN`; `STAFF`/`MANAGER` trả `403 FORBIDDEN`)*
   ```json
   {
     "authMode": "local",
     "cloudMeta": { "serviceName": "user-auth-lab", "region": "us-central1" },
     "unverifiedHeaders": { "email": null, "id": null },
-    "verifiedJwt": { "email": "an.nguyen@novasme.vn", "sub": "local-sim-u1", "verified": true, "alg": "ES256 (Local Sim)", "aud": "LOCAL_DEV_MODE", "mode": "local" },
+    "verifiedJwt": {
+      "email": "an.nguyen@novasme.vn",
+      "sub": "local-sim-an.nguyen@novasme.vn",
+      "kid": "local-sim",
+      "iss": "LOCAL_DEV_MODE",
+      "iat": 1766465500,
+      "exp": null,
+      "aud": "LOCAL_DEV_MODE",
+      "verified": true,
+      "alg": "ES256 (Local Sim)",
+      "mode": "local",
+      "googleSub": null,
+      "identityBinding": "LOCAL_SIM"
+    },
+    "googleSub": null,
+    "identityBinding": "LOCAL_SIM",
     "iapAudienceConfigured": false
   }
   ```
-- **`POST /api/security/test-spoof`** *(Mọi user `ACTIVE` — chạy `verifyIapJwt` thật trên 2 kịch bản: thiếu JWT & JWT ES256 giả chữ ký `INVALID_SIG`)*
+- **`POST /api/security/test-spoof`** *(Chỉ `ADMIN`; `STAFF`/`MANAGER` trả `403 FORBIDDEN` — chạy `verifyIapJwt` thật trên 2 kịch bản: thiếu JWT & JWT ES256 giả chữ ký `INVALID_SIG`)*
   - Luôn trả **`401 Unauthorized`** và ghi `[AUDIT] Blocked 401`:
   ```json
   {
@@ -123,6 +140,10 @@
       { "case": "Kịch bản 1: Giả mạo header thô (thiếu JWT ES256)", "blocked": true, "reason": "..." },
       { "case": "Kịch bản 2: Gửi chuỗi JWT ES256 giả mạo chữ ký (INVALID_SIG)", "blocked": true, "reason": "..." }
     ],
+    "comparison": {
+      "layer2HeaderOnly": { "status": "BYPASSED", "identity": "fake-ceo@evil.com", "note": "Header thô bị giả mạo nếu tắt IAP" },
+      "layer3JwtVerified": { "status": "BLOCKED_401", "blockedScenarios": 2, "totalScenarios": 2, "note": "Chặn cứng thiếu JWT và chữ ký sai ES256" }
+    },
     "message": "Đã chặn thành công tấn công giả mạo Header và chữ ký JWT! ..."
   }
   ```

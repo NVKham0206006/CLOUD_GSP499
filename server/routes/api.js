@@ -31,9 +31,9 @@ router.patch('/admin/users/:id/status', requireRoles('ADMIN'), toggleUserStatus)
 router.patch('/admin/users/:id/role', requireRoles('ADMIN'), updateUserRole);
 router.post('/admin/reset-demo', requireRoles('ADMIN'), resetDemo);
 
-// Security Inspection & Audit Logs
-router.get('/security/inspect', inspectSecurity);
-router.post('/security/test-spoof', testSpoof);
+// Security Inspection & Audit Logs (ADMIN only for security endpoints)
+router.get('/security/inspect', requireRoles('ADMIN'), inspectSecurity);
+router.post('/security/test-spoof', requireRoles('ADMIN'), testSpoof);
 router.get('/audit-logs', requireRoles('ADMIN', 'MANAGER'), listAuditLogs);
 
 // JSON 404 fallback for unmatched /api/* endpoints

@@ -1,6 +1,11 @@
 import store, { addAuditLog, nextRequestId, persistStore } from '../data/store.js';
 
-const VALID_DECISIONS = ['Đã duyệt', 'Từ chối'];
+const DECISION_MAP = {
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+  'Đã duyệt': 'Đã duyệt',
+  'Từ chối': 'Từ chối',
+};
 
 export function createRequest(req, res) {
   const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
@@ -46,12 +51,14 @@ export function createRequest(req, res) {
 }
 
 export function decideRequest(req, res) {
-  const { status } = req.body || {};
-  if (!VALID_DECISIONS.includes(status)) {
+  const rawDecision = req.body?.decision ?? req.body?.status;
+  const normalizedStatus = typeof rawDecision === 'string' ? DECISION_MAP[rawDecision.trim()] : null;
+
+  if (!normalizedStatus) {
     return res.status(400).json({
       error: 'BAD_REQUEST',
       code: 400,
-      message: "Trạng thái duyệt phải là 'Đã duyệt' hoặc 'Từ chối'.",
+      message: "Quyết định phải là 'APPROVED'/'Đã duyệt' hoặc 'REJECTED'/'Từ chối'.",
     });
   }
 
@@ -64,14 +71,28 @@ export function decideRequest(req, res) {
     });
   }
 
-  target.status = status;
+  target.status = normalizedStatus;
+
+  if (normalizedStatus === 'Từ chối') {
+    const rawReason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 200) : '';
+    if (rawReason) {
+      target.rejectionReason = rawReason;
+    } else {
+      delete target.rejectionReason;
+    }
+  } else {
+    delete target.rejectionReason;
+  }
+
   persistStore();
   addAuditLog({
     email: req.user.email,
     role: req.user.role,
     action: `PATCH /api/requests/${target.id}/decision`,
     result: 'Success',
-    detail: `Cập nhật đề xuất ${target.id} -> ${status}.`,
+    detail: target.rejectionReason
+      ? `Cập nhật đề xuất ${target.id} -> ${normalizedStatus} (Lý do: ${target.rejectionReason}).`
+      : `Cập nhật đề xuất ${target.id} -> ${normalizedStatus}.`,
   });
 
   return res.json({ request: target });

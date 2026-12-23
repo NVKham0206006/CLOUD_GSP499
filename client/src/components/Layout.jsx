@@ -16,9 +16,9 @@ import { getInitials } from '../lib/api';
 
 export const NAV_ITEMS = [
   { id: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard, roles: ['ADMIN', 'MANAGER', 'STAFF'] },
+  { id: 'documents', label: 'Tài liệu', icon: FileText, roles: ['ADMIN', 'MANAGER', 'STAFF'] },
   { id: 'admin', label: 'Nhân sự', icon: Users, roles: ['ADMIN'] },
-  { id: 'security', label: 'Xác thực IAP', icon: ShieldCheck, roles: ['ADMIN', 'MANAGER', 'STAFF'] },
-  { id: 'audit', label: 'Nhật ký', icon: FileText, roles: ['ADMIN', 'MANAGER'] },
+  { id: 'security', label: 'Bảo mật', icon: ShieldCheck, roles: ['ADMIN'] },
 ];
 
 export const ROLE_BADGE_STYLES = {

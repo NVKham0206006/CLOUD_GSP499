@@ -22,6 +22,7 @@ function createSeedData() {
         department: 'Ban Giám đốc',
         role: 'ADMIN',
         status: 'ACTIVE',
+        googleSub: null,
       },
       {
         id: 'u2',
@@ -30,6 +31,7 @@ function createSeedData() {
         department: 'Tài chính - Kế toán',
         role: 'MANAGER',
         status: 'ACTIVE',
+        googleSub: null,
       },
       {
         id: 'u3',
@@ -38,6 +40,7 @@ function createSeedData() {
         department: 'Vận hành',
         role: 'STAFF',
         status: 'ACTIVE',
+        googleSub: null,
       },
       {
         id: 'u4',
@@ -46,6 +49,7 @@ function createSeedData() {
         department: 'Kinh doanh',
         role: 'STAFF',
         status: 'ACTIVE',
+        googleSub: null,
       },
       {
         id: 'u5',
@@ -54,6 +58,7 @@ function createSeedData() {
         department: 'Kinh doanh',
         role: 'STAFF',
         status: 'REVOKED',
+        googleSub: null,
       },
     ],
 
@@ -226,7 +231,7 @@ export function nextUserId() {
   return `u${userCounter}`;
 }
 
-export function addAuditLog({ email, role, action, result, detail }) {
+export function addAuditLog({ email, role, action, result, detail, event = 'AUDIT' }) {
   logCounter += 1;
   const timestamp = new Date().toISOString();
   const entry = {
@@ -243,11 +248,15 @@ export function addAuditLog({ email, role, action, result, detail }) {
   persistStore();
   if ((process.env.AUTH_MODE || '').trim().toLowerCase() === 'iap') {
     const severity =
-      entry.result.includes('401') || entry.result.includes('403') ? 'WARNING' : 'INFO';
+      event === 'SPOOFING_DETECTED' ||
+      entry.result.includes('401') ||
+      entry.result.includes('403')
+        ? 'WARNING'
+        : 'INFO';
     console.log(
       JSON.stringify({
         severity,
-        event: 'AUDIT',
+        event,
         user: entry.email,
         role: entry.role,
         action: entry.action,
@@ -257,10 +266,19 @@ export function addAuditLog({ email, role, action, result, detail }) {
     );
   } else {
     console.log(
-      `[AUDIT] ${timestamp} | user=${entry.email} | role=${entry.role} | action=${entry.action} | result=${entry.result}`
+      `[${event}] ${timestamp} | user=${entry.email} | role=${entry.role} | action=${entry.action} | result=${entry.result}`
     );
   }
   return entry;
+}
+
+export function bindUserGoogleSub(userId, sub) {
+  if (!userId || !sub) return null;
+  const target = store.users.find((u) => u.id === userId);
+  if (!target) return null;
+  target.googleSub = sub;
+  persistStore();
+  return target;
 }
 
 export function bootstrapAdmin(email) {
@@ -282,6 +300,7 @@ export function bootstrapAdmin(email) {
     department: 'Ban Giám đốc',
     role: 'ADMIN',
     status: 'ACTIVE',
+    googleSub: null,
   };
   store.users.unshift(created);
   persistStore();

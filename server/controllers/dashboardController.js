@@ -6,6 +6,7 @@ export function getDashboard(req, res) {
     ? store.documents
     : store.documents.filter((d) => d.accessLevel === 'PUBLIC');
   const pendingRequests = store.requests.filter((r) => r.status === 'Chờ duyệt').length;
+  const approvedRequests = store.requests.filter((r) => r.status === 'Đã duyệt').length;
   const activeUsers = isPrivileged
     ? store.users.filter((u) => u.status === 'ACTIVE').length
     : null;
@@ -14,6 +15,7 @@ export function getDashboard(req, res) {
     company: store.company,
     stats: {
       pendingRequests,
+      approvedRequests,
       allowedDocuments: visibleDocuments.length,
       activeUsers,
     },

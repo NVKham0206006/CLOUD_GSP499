@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Clock, Eye, FileLock2, FileText, Plus, Search, Users, X } from 'lucide-react';
+import { Check, CheckCircle2, Clock, FileText, Plus, Search, X } from 'lucide-react';
 import { api, formatDate, formatVnd } from '../lib/api';
 
 function StatusBadge({ status }) {
@@ -29,19 +29,20 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [selectedDoc, setSelectedDoc] = useState(null);
-  const [docLoadingId, setDocLoadingId] = useState(null);
-
+  // Create request modal
   const [createOpen, setCreateOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [amountInput, setAmountInput] = useState('');
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  // Reject reason modal
+  const [rejectTarget, setRejectTarget] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [decidingId, setDecidingId] = useState(null);
 
   const [reqSearch, setReqSearch] = useState('');
   const [reqStatusFilter, setReqStatusFilter] = useState('');
-  const [docSearch, setDocSearch] = useState('');
 
   const isPrivileged = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
@@ -69,34 +70,39 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        if (selectedDoc) setSelectedDoc(null);
+        if (rejectTarget && !decidingId) setRejectTarget(null);
         else if (createOpen && !submitting) setCreateOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedDoc, createOpen, submitting]);
+  }, [rejectTarget, decidingId, createOpen, submitting]);
 
-  const handleViewDocument = async (id) => {
-    setDocLoadingId(id);
+  const handleApprove = async (reqId) => {
+    setDecidingId(reqId);
     try {
-      const res = await api.getDocument(id);
-      setSelectedDoc(res.document);
+      await api.decideRequest(reqId, 'APPROVED');
+      onNotify(`Đã duyệt ${reqId}.`);
+      await loadDashboard();
     } catch (err) {
-      onNotify(err.message || 'Không thể mở tài liệu.', 'error');
+      onNotify(err.message || 'Không thể duyệt đề xuất.', 'error');
     } finally {
-      setDocLoadingId(null);
+      setDecidingId(null);
     }
   };
 
-  const handleDecision = async (reqId, status) => {
-    setDecidingId(reqId);
+  const handleConfirmReject = async (e) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    setDecidingId(rejectTarget.id);
     try {
-      await api.decideRequest(reqId, status);
-      onNotify(status === 'Đã duyệt' ? `Đã duyệt ${reqId}.` : `Đã từ chối ${reqId}.`);
+      await api.decideRequest(rejectTarget.id, 'REJECTED', rejectReason.trim());
+      onNotify(`Đã từ chối ${rejectTarget.id}.`);
+      setRejectTarget(null);
+      setRejectReason('');
       await loadDashboard();
     } catch (err) {
-      onNotify(err.message || 'Không thể cập nhật đề xuất.', 'error');
+      onNotify(err.message || 'Không thể từ chối đề xuất.', 'error');
     } finally {
       setDecidingId(null);
     }
@@ -165,17 +171,8 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
     );
   });
 
-  const normalizedDocSearch = docSearch.trim().toLowerCase();
-  const filteredDocs = (data?.documents || []).filter((doc) =>
-    !normalizedDocSearch
-      ? true
-      : doc.title.toLowerCase().includes(normalizedDocSearch) ||
-        doc.category.toLowerCase().includes(normalizedDocSearch)
-  );
-
   return (
     <div className="space-y-6">
-      {/* Page Header với nút Primary CTA */}
       <div className="flex items-center justify-between gap-4">
         <h2 className="text-xl font-semibold tracking-tight text-slate-900">Tổng quan</h2>
         <button
@@ -191,8 +188,8 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
         </button>
       </div>
 
-      {/* 3 thẻ KPI tính thật từ DB */}
-      <div className={`grid grid-cols-1 ${isPrivileged ? 'sm:grid-cols-3' : 'sm:grid-cols-2'} gap-4`}>
+      {/* 3 thẻ KPI thật từ DB */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-white border border-slate-200/80 rounded-xl p-5 flex items-start justify-between gap-3">
           <div>
             <div className="text-xs font-medium text-slate-500">Đề xuất chờ duyệt</div>
@@ -207,7 +204,19 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
 
         <div className="bg-white border border-slate-200/80 rounded-xl p-5 flex items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-medium text-slate-500">Tài liệu được phép xem</div>
+            <div className="text-xs font-medium text-slate-500">Đã duyệt</div>
+            <div className="mt-2 text-3xl font-semibold tracking-tight font-mono tabular-nums text-slate-900">
+              {data?.stats?.approvedRequests ?? 0}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white border border-slate-200/80 rounded-xl p-5 flex items-start justify-between gap-3">
+          <div>
+            <div className="text-xs font-medium text-slate-500">Tài liệu được xem</div>
             <div className="mt-2 text-3xl font-semibold tracking-tight font-mono tabular-nums text-slate-900">
               {data?.stats?.allowedDocuments ?? 0}
             </div>
@@ -216,20 +225,6 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
             <FileText className="w-5 h-5" />
           </div>
         </div>
-
-        {isPrivileged && (
-          <div className="bg-white border border-slate-200/80 rounded-xl p-5 flex items-start justify-between gap-3">
-            <div>
-              <div className="text-xs font-medium text-slate-500">Nhân sự đang hoạt động</div>
-              <div className="mt-2 text-3xl font-semibold tracking-tight font-mono tabular-nums text-slate-900">
-                {data?.stats?.activeUsers ?? 0}
-              </div>
-            </div>
-            <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-              <Users className="w-5 h-5" />
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Bảng Đề xuất */}
@@ -284,6 +279,11 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
                     <div className="text-xs font-mono text-slate-400">
                       {req.id} · {formatDate(req.createdAt)}
                     </div>
+                    {req.status === 'Từ chối' && req.rejectionReason && (
+                      <div className="mt-1 text-xs text-rose-700">
+                        Lý do từ chối: {req.rejectionReason}
+                      </div>
+                    )}
                   </td>
                   <td className="px-5 py-3 text-slate-700 whitespace-nowrap">{req.requesterName}</td>
                   <td className="px-5 py-3 text-right font-mono tabular-nums text-slate-900 whitespace-nowrap">
@@ -299,7 +299,7 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
                           <button
                             type="button"
                             disabled={decidingId === req.id}
-                            onClick={() => handleDecision(req.id, 'Đã duyệt')}
+                            onClick={() => handleApprove(req.id)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 transition-colors disabled:opacity-50"
                           >
                             <Check className="w-3.5 h-3.5" />
@@ -308,7 +308,10 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
                           <button
                             type="button"
                             disabled={decidingId === req.id}
-                            onClick={() => handleDecision(req.id, 'Từ chối')}
+                            onClick={() => {
+                              setRejectTarget(req);
+                              setRejectReason('');
+                            }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition-colors disabled:opacity-50"
                           >
                             <X className="w-3.5 h-3.5" />
@@ -327,101 +330,63 @@ export default function DashboardPage({ user, onNotify, onAuthError }) {
         </div>
       </section>
 
-      {/* Bảng Tài liệu */}
-      <section className="bg-white border border-slate-200/80 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-slate-900">Tài liệu</h3>
-          <div className="relative w-52">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={docSearch}
-              onChange={(e) => setDocSearch(e.target.value)}
-              placeholder="Tìm tài liệu..."
-              aria-label="Tìm tài liệu"
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-lg text-xs bg-slate-50 border border-slate-200 text-slate-900 focus:outline-none focus:border-slate-900"
-            />
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-slate-50/80 text-slate-500 border-b border-slate-200/80 text-xs">
-                <th className="text-left font-semibold px-5 py-2.5">Tiêu đề</th>
-                <th className="text-left font-semibold px-5 py-2.5">Danh mục</th>
-                <th className="text-left font-semibold px-5 py-2.5">Phân loại</th>
-                <th className="text-left font-semibold px-5 py-2.5">Cập nhật</th>
-                <th className="text-right font-semibold px-5 py-2.5">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200/80">
-              {filteredDocs.map((doc) => (
-                <tr key={doc.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="px-5 py-3 font-medium text-slate-900">{doc.title}</td>
-                  <td className="px-5 py-3 text-slate-600 whitespace-nowrap">{doc.category}</td>
-                  <td className="px-5 py-3 whitespace-nowrap">
-                    {doc.accessLevel === 'CONFIDENTIAL' ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200">
-                        <FileLock2 className="w-3 h-3" />
-                        Mật
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200">
-                        Công khai
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-500 whitespace-nowrap">
-                    {formatDate(doc.updatedAt)}
-                  </td>
-                  <td className="px-5 py-3 text-right whitespace-nowrap">
-                    <button
-                      type="button"
-                      disabled={docLoadingId === doc.id}
-                      onClick={() => handleViewDocument(doc.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Xem
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Modal: Chi tiết tài liệu */}
-      {selectedDoc && (
+      {/* Modal: Từ chối đề xuất (nhập lý do tùy chọn) */}
+      {rejectTarget && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40"
-          onClick={() => setSelectedDoc(null)}
+          onClick={() => !decidingId && setRejectTarget(null)}
         >
           <div
-            className="w-full max-w-lg bg-white border border-slate-200/80 rounded-xl shadow-xl overflow-hidden"
+            className="w-full max-w-md bg-white border border-slate-200/80 rounded-xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between gap-3">
-              <h3 className="text-base font-semibold text-slate-900">{selectedDoc.title}</h3>
+            <div className="px-5 py-4 border-b border-slate-200/80 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900">Từ chối đề xuất</h3>
               <button
                 type="button"
-                onClick={() => setSelectedDoc(null)}
+                onClick={() => setRejectTarget(null)}
                 className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
                 aria-label="Đóng"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="px-5 py-4 space-y-3 text-sm">
-              <p className="text-slate-500">{selectedDoc.summary}</p>
-              <p className="text-slate-800 leading-relaxed">{selectedDoc.content}</p>
-              <div className="pt-2 border-t border-slate-100 flex justify-between text-xs text-slate-400 font-mono">
-                <span>{selectedDoc.id} · {selectedDoc.accessLevel}</span>
-                <span>{formatDate(selectedDoc.updatedAt)}</span>
+            <form onSubmit={handleConfirmReject} className="px-5 py-4 space-y-4">
+              <div className="text-xs text-slate-600">
+                Đề xuất <strong className="font-mono text-slate-900">{rejectTarget.id}</strong>: {rejectTarget.title}
               </div>
-            </div>
+              <div>
+                <label htmlFor="reject-reason" className="block text-xs font-medium text-slate-700 mb-1">
+                  Lý do từ chối (tùy chọn)
+                </label>
+                <input
+                  id="reject-reason"
+                  type="text"
+                  maxLength={200}
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="VD: Vượt hạn mức quý"
+                  className="w-full px-3 py-2 rounded-lg text-sm border border-slate-200 text-slate-900 focus:outline-none focus:border-slate-900"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={Boolean(decidingId)}
+                  onClick={() => setRejectTarget(null)}
+                  className="px-3.5 py-2 rounded-lg text-xs font-medium border border-slate-200 text-slate-700 hover:bg-slate-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={Boolean(decidingId)}
+                  className="px-4 py-2 rounded-lg text-xs font-medium bg-rose-600 hover:bg-rose-700 text-white disabled:opacity-50"
+                >
+                  {decidingId ? 'Đang xử lý...' : 'Xác nhận từ chối'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

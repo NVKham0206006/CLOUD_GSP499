@@ -21,16 +21,14 @@ export default function AccessErrorView({
         <Icon className="w-6 h-6" />
       </div>
 
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         <h1 className="text-lg font-semibold text-slate-900">
-          {is401
-            ? 'Xác thực thất bại — Truy cập bị chặn'
-            : 'Không có quyền truy cập nội bộ'}
+          {is401 ? 'Xác thực thất bại' : 'Không có quyền truy cập'}
         </h1>
-        <p className="text-sm text-slate-600 leading-relaxed">
+        <p className="text-sm text-slate-600">
           {is401
-            ? 'Hệ thống phát hiện yêu cầu thiếu hoặc sai chữ ký mật mã JWT ES256 từ Google Cloud IAP. Mọi header giả mạo danh tính đều bị từ chối ở tầng ứng dụng.'
-            : 'Tài khoản Google của bạn chưa được Quản trị viên cấp quyền trong SME_IAP hoặc đã bị khóa truy cập (Offboarded) theo chính sách Zero-Trust.'}
+            ? 'Yêu cầu thiếu hoặc sai chữ ký xác thực IAP (ES256).'
+            : 'Tài khoản chưa được cấp quyền hoặc đã bị tạm khóa.'}
         </p>
       </div>
 
@@ -39,13 +37,6 @@ export default function AccessErrorView({
           {is401 ? 'HTTP 401 · UNAUTHORIZED' : 'HTTP 403 · FORBIDDEN'}
         </span>
       </div>
-
-      {is401 && (
-        <div className="text-left rounded-lg bg-slate-50 border border-slate-200/80 p-3.5 text-xs text-slate-600 leading-relaxed">
-          <strong className="text-slate-900">Cơ chế phòng thủ tầng ứng dụng (JWT ES256):</strong>{' '}
-          SME_IAP bắt buộc kiểm tra chữ ký mật mã <code className="font-mono">x-goog-iap-jwt-assertion</code> bằng khóa công khai Google và <code className="font-mono">IAP_AUDIENCE</code>.
-        </div>
-      )}
 
       {!is401 && (
         <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5">

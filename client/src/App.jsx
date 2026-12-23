@@ -4,9 +4,9 @@ import AccessErrorView from './components/AccessErrorView';
 import AccountSwitcherModal from './components/AccountSwitcherModal';
 import LocalIapGate from './components/LocalIapGate';
 import DashboardPage from './pages/DashboardPage';
+import DocumentsPage from './pages/DocumentsPage';
 import AdminPage from './pages/AdminPage';
-import SecurityLabPage from './pages/SecurityLabPage';
-import AuditLogsPage from './pages/AuditLogsPage';
+import SecurityPage from './pages/SecurityPage';
 import {
   api,
   clearDevEmail,
@@ -151,11 +151,19 @@ export default function App() {
       );
     }
 
+    if (activePage === 'documents') {
+      return (
+        <DocumentsPage
+          user={session?.user}
+          onNotify={notify}
+          onAuthError={setAuthError}
+        />
+      );
+    }
     if (activePage === 'admin') {
       return (
         <AdminPage
           currentUser={session?.user}
-          cloudMeta={cloudMeta}
           onNotify={notify}
           onAuthError={setAuthError}
         />
@@ -163,15 +171,13 @@ export default function App() {
     }
     if (activePage === 'security') {
       return (
-        <SecurityLabPage
+        <SecurityPage
           user={session?.user}
+          cloudMeta={cloudMeta}
           onNotify={notify}
           onAuthError={setAuthError}
         />
       );
-    }
-    if (activePage === 'audit') {
-      return <AuditLogsPage onNotify={notify} onAuthError={setAuthError} />;
     }
     return (
       <DashboardPage

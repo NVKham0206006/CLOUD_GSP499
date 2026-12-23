@@ -83,7 +83,7 @@ export default function LocalIapGate({ authMode, onSelectEmail }) {
           <BrandLogo />
           <div className="leading-tight">
             <h1 className="text-base font-semibold text-slate-900 tracking-tight">SME_IAP</h1>
-            <p className="text-xs text-slate-500 mt-0.5">Offline Preview · Mô phỏng cổng IAP</p>
+            <p className="text-xs text-slate-500 mt-0.5">Offline Preview</p>
           </div>
         </div>
 
@@ -134,7 +134,7 @@ export default function LocalIapGate({ authMode, onSelectEmail }) {
                 htmlFor="local-iap-email"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                Email Google công ty
+                Email công ty
               </label>
               <input
                 id="local-iap-email"
@@ -144,7 +144,7 @@ export default function LocalIapGate({ authMode, onSelectEmail }) {
                   setEmailInput(e.target.value);
                   if (emailError) setEmailError('');
                 }}
-                placeholder="VD: an.nguyen@novasme.vn"
+                placeholder="ten.nhanvien@novasme.vn"
                 className="w-full px-3 py-2 rounded-lg text-sm font-mono bg-white border border-slate-200 text-slate-900 focus:outline-none focus:border-slate-900"
               />
               {emailError && <p className="mt-1 text-xs text-rose-700">{emailError}</p>}
@@ -157,10 +157,6 @@ export default function LocalIapGate({ authMode, onSelectEmail }) {
               <span>Tiếp tục</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-
-            <p className="text-[11px] text-slate-500 leading-relaxed">
-              Khi triển khai lên Google Cloud Run, bước xác thực mật khẩu và MFA do Google Cloud IAP đảm nhiệm.
-            </p>
           </form>
         </div>
 
@@ -171,7 +167,7 @@ export default function LocalIapGate({ authMode, onSelectEmail }) {
             aria-expanded={sampleOpen}
             className="w-full px-6 py-3 flex items-center justify-between text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
           >
-            <span>Xem danh sách nhân sự mẫu (Local)</span>
+            <span>Tài khoản mẫu</span>
             {sampleOpen ? (
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             ) : (

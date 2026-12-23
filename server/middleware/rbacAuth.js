@@ -1,4 +1,5 @@
-import store, { addAuditLog } from '../data/store.js';
+import store, { addAuditLog, bindUserGoogleSub } from '../data/store.js';
+import { getAuthMode } from './iapAuth.js';
 
 export function rbacAuth(req, res, next) {
   const email = req.auth?.email?.toLowerCase();
@@ -22,6 +23,31 @@ export function rbacAuth(req, res, next) {
       message:
         'Email đã qua cổng Google nhưng chưa được Admin cấp quyền nội bộ hoặc đã bị khóa (Offboarded).',
     });
+  }
+
+  // Gắn kết định danh bền vững Google sub (TOFU) — chỉ áp dụng khi AUTH_MODE=iap
+  if (getAuthMode() === 'iap' && req.auth?.sub) {
+    if (!user.googleSub) {
+      bindUserGoogleSub(user.id, req.auth.sub);
+      req.identityBinding = 'BOUND_NOW';
+    } else if (user.googleSub === req.auth.sub) {
+      req.identityBinding = 'VERIFIED';
+    } else {
+      addAuditLog({
+        email: req.auth.email,
+        role: user.role,
+        action: `${req.method} ${req.originalUrl}`,
+        result: 'Denied 403 (Sub Mismatch)',
+        detail: `Google sub (${req.auth.sub}) không khớp hồ sơ đã gắn kết (${user.googleSub}).`,
+      });
+      return res.status(403).json({
+        error: 'IDENTITY_MISMATCH',
+        code: 403,
+        message: 'Định danh Google (sub) không khớp với hồ sơ đã gắn kết.',
+      });
+    }
+  } else {
+    req.identityBinding = 'LOCAL_SIM';
   }
 
   req.user = user;
